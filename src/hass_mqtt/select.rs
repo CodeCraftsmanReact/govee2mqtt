@@ -107,7 +107,17 @@ pub struct SceneModeSelect {
 
 impl SceneModeSelect {
     pub async fn new(device: &ServiceDevice, state: &StateHandle) -> anyhow::Result<Option<Self>> {
-        let scenes = state.device_list_scenes(device).await?;
+        // Don't let a scene-listing failure for one device take down the
+        // entire hass integration; just skip the scene selector for it.
+        let scenes = match state.device_list_scenes(device).await {
+            Ok(scenes) => scenes,
+            Err(err) => {
+                log::warn!(
+                    "Unable to list scenes for {device}, skipping Mode/Scene select: {err:#}"
+                );
+                return Ok(None);
+            }
+        };
         if scenes.is_empty() {
             return Ok(None);
         }

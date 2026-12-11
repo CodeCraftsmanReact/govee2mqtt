@@ -229,8 +229,31 @@ impl GoveeApiClient {
     ) -> anyhow::Result<Vec<DeviceCapability>> {
         let mut result = vec![];
 
-        let scene_caps = self.get_device_scenes(device).await?;
-        let diy_caps = self.get_device_diy_scenes(device).await?;
+        // A failure to fetch one kind of scene list should not prevent
+        // the device from being registered; some devices (eg: groups)
+        // reject the diy-scenes endpoint with a 400.
+        let scene_caps = match self.get_device_scenes(device).await {
+            Ok(caps) => caps,
+            Err(err) => {
+                log::warn!(
+                    "get_scene_caps: get_device_scenes for {sku} {id}: {err:#}",
+                    sku = device.sku,
+                    id = device.device
+                );
+                vec![]
+            }
+        };
+        let diy_caps = match self.get_device_diy_scenes(device).await {
+            Ok(caps) => caps,
+            Err(err) => {
+                log::warn!(
+                    "get_scene_caps: get_device_diy_scenes for {sku} {id}: {err:#}",
+                    sku = device.sku,
+                    id = device.device
+                );
+                vec![]
+            }
+        };
         let undoc_caps =
             match GoveeUndocumentedApi::synthesize_platform_api_scene_list(&device.sku).await {
                 Ok(caps) => caps,
@@ -541,9 +564,12 @@ impl GoveeApiClient {
 struct GetDeviceScenesResponse {
     #[serde(rename = "requestId")]
     pub request_id: String,
-    pub code: u32,
-    #[serde(rename = "msg")]
-    pub message: String,
+    // Govee omits `code` and sends `"msg": null` for some devices,
+    // notably app-defined groups (sku "GeneralGroup"), so both are optional.
+    #[serde(default)]
+    pub code: Option<u32>,
+    #[serde(rename = "msg", default)]
+    pub message: Option<String>,
     pub payload: GetDeviceScenesResponsePayload,
 }
 
@@ -1116,6 +1142,17 @@ mod test {
     fn get_device_scenes() {
         let resp: GetDeviceScenesResponse = from_json(&SCENE_LIST).unwrap();
         k9::assert_matches_snapshot!(format!("{resp:#?}"));
+    }
+
+    const SCENE_LIST_GENERAL_GROUP: &str = include_str!("../test-data/scenes-general-group.json");
+
+    #[test]
+    fn get_device_scenes_general_group_null_msg() {
+        let resp: GetDeviceScenesResponse = from_json(&SCENE_LIST_GENERAL_GROUP).unwrap();
+        assert_eq!(resp.message, None);
+        assert_eq!(resp.code, None);
+        assert_eq!(resp.payload.sku, "GeneralGroup");
+        assert_eq!(resp.payload.capabilities.len(), 1);
     }
 
     const GET_DEVICE_STATE_EXAMPLE: &str = include_str!("../test-data/get_device_state.json");

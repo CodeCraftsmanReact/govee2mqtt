@@ -1,0 +1,1 @@
+{"requestId":"uuid","msg":null,"payload":{"sku":"GeneralGroup","device":"47407","capabilities":[{"type":"devices.capabilities.dynamic_scene","instance":"lightScene","parameters":{"dataType":"ENUM","options":[{"name":"Bonfire","value":{"id":5,"paramId":0}},{"name":"Sunset glow","value":{"id":3,"paramId":0}},{"name":"Aurora","value":{"id":4,"paramId":0}}]}}]}}
