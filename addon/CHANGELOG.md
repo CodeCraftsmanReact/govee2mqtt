@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026.12.11.2]
+- Build the add-on with Home Assistant's new builder actions (the old builder was retired and its base images no longer pass signature checks)
+- Base image is now ghcr.io/home-assistant/base:3.23 (Alpine)
+
 ## [2026.12.11-49b4cd9d]
 - Fix: no longer crashes when Govee returns null/400 scene lists for app groups (GeneralGroup)
 - Build from the CodeCraftsmanReact fork
